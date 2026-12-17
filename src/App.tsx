@@ -50,7 +50,6 @@ function GameApp() {
   const [visible, setVisible] = useState(true)
   const [profileSetupVisible, setProfileSetupVisible] = useState(false)
   const [playKey, setPlayKey] = useState(0)
-  const [firstVisitTutorial, setFirstVisitTutorial] = useState(() => !isTutorialCompleted())
   const [forceTutorial, setForceTutorial] = useState(() => !isTutorialCompleted())
   const [resultPayload, setResultPayload] = useState<ResultPayload | null>(initialPreviewResult)
 
@@ -183,7 +182,6 @@ function GameApp() {
             forceTutorial={forceTutorial && selectedStage.id === NATURAL_1_1.id}
             onTutorialFinished={() => {
               setForceTutorial(false)
-              if (firstVisitTutorial) { setFirstVisitTutorial(false); transitionTo('title') }
             }}
             onBack={() => transitionTo('map')}
             onComplete={handleComplete}

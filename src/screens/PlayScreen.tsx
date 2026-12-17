@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { type TileId } from '../types/game'
+
 import type { StageConfig } from '../types/stage'
 import { useGameLoop } from '../hooks/useGameLoop'
 import { ControlBar, CurrentCard, PlayHud } from '../components/PlayUI'
@@ -8,7 +8,7 @@ import { PlayLiveScorePanel } from '../components/hud/PlayLiveScorePanel'
 import { CardRevealFlight } from '../components/CardRevealFlight'
 import { CardPanelPlacementFlight } from '../components/CardPanelPlacementFlight'
 import { TrailBoard } from '../components/TrailBoard'
-import { PlayTutorial } from '../components/PlayTutorial'
+
 import { PlayDirectionHint } from '../components/board/PlayDirectionHint'
 import { StageGuideModal } from '../components/StageGuideModal'
 import { useOptionalPlayerProfile } from '../context/PlayerProfileContext'
@@ -20,8 +20,8 @@ import { isTutorialCompleted, markTutorialCompleted } from '../utils/tutorialSto
 import { bgmIdForWorldTheme, playBgmTrack } from '../audio/audioManager'
 import { getWorldById } from '../config/worlds'
 
-const TUTORIAL_DEMO_CARD = 5
-const TUTORIAL_DEMO_TILE: TileId = 7
+
+
 
 interface PlayScreenProps {
   stage: StageConfig
@@ -38,12 +38,12 @@ export function PlayScreen({
   forceTutorial = false,
   onTutorialFinished,
 }: PlayScreenProps) {
-  // 시작 안내 모달: 스테이지 진입 시 카드 공개 전에 먼저 보여준다.
-  const [guideOpen, setGuideOpen] = useState(() => !forceTutorial && isTutorialCompleted())
+
+
   // 플레이 중 ? 버튼으로 다시 여는 재확인 패널 (열려 있는 동안 게임 일시정지)
   const [helpOpen, setHelpOpen] = useState(false)
 
-  const game = useGameLoop(stage, helpOpen || guideOpen)
+  const game = useGameLoop(stage, helpOpen)
   const pathLayout = getPathLayoutForTrailAsset(stage.trailAsset)
   const worldTheme = getWorldById(stage.worldId)?.theme ?? 'forest'
   const playerProfile = useOptionalPlayerProfile()?.playerProfile ?? null
@@ -53,14 +53,14 @@ export function PlayScreen({
   const completedRef = useRef(false)
   const cardRef = useRef<HTMLDivElement>(null)
   const boardAreaRef = useRef<HTMLElement>(null)
-  const boardRef = useRef<HTMLDivElement>(null)
+
   const resetRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLDivElement>(null)
 
   const [tutorialActive, setTutorialActive] = useState(
     () => forceTutorial || !isTutorialCompleted(),
   )
-  const [tutorialStep, setTutorialStep] = useState(0)
+
   const [directionHintVisible, setDirectionHintVisible] = useState(false)
 
   useEffect(() => {
@@ -68,7 +68,7 @@ export function PlayScreen({
   }, [worldTheme])
 
   useEffect(() => {
-    if (guideOpen || tutorialActive || hasSeenDirectionHint()) return
+    if (tutorialActive || hasSeenDirectionHint()) return
 
     setDirectionHintVisible(true)
     const hideTimer = window.setTimeout(() => {
@@ -77,7 +77,7 @@ export function PlayScreen({
     }, 2800)
 
     return () => window.clearTimeout(hideTimer)
-  }, [guideOpen, tutorialActive])
+  }, [tutorialActive])
 
   useEffect(() => {
     completedRef.current = false
@@ -86,13 +86,13 @@ export function PlayScreen({
   useEffect(() => {
     if (forceTutorial) {
       setTutorialActive(true)
-      setTutorialStep(0)
+
     }
   }, [forceTutorial])
 
   useEffect(() => {
-    if (!guideOpen && !tutorialActive && game.phase === 'intro') game.startGame()
-  }, [guideOpen, tutorialActive, game.phase, game.startGame])
+    if (game.phase === 'intro') game.startGame()
+  }, [game.phase, game.startGame])
 
   useEffect(() => {
     if (game.phase !== 'finished' || !game.gameResult || completedRef.current) return
@@ -108,23 +108,26 @@ export function PlayScreen({
     return () => window.clearTimeout(timer)
   }, [game.phase, game.gameResult, game.displayBoard, onComplete])
 
-  const finishTutorial = () => {
+  const confirmPlacement = () => {
+    if (!game.canCommit) return
+    game.confirmTurn()
+    if (!tutorialActive) return
     markTutorialCompleted()
     setTutorialActive(false)
     onTutorialFinished?.()
   }
 
-  const panelCardValue = tutorialActive ? TUTORIAL_DEMO_CARD : game.displayCardValue
-  const panelCardLabel = tutorialActive ? undefined : game.displayCardLabel
-  const panelCardPhase = tutorialActive ? 'panel' : game.cardPhase === 'panel' ? 'panel' : 'hidden'
+  const panelCardValue = game.displayCardValue
+  const panelCardLabel = game.displayCardLabel
+  const panelCardPhase = game.cardPhase === 'panel' ? 'panel' : 'hidden'
 
-  const revealCardValue = tutorialActive ? null : game.revealCardValue
-  const revealCardLabel = tutorialActive ? undefined : game.revealCardLabel
-  const revealActive = !tutorialActive && game.cardPhase === 'center' && revealCardValue !== null
+  const revealCardValue = game.revealCardValue
+  const revealCardLabel = game.revealCardLabel
+  const revealActive = game.cardPhase === 'center' && revealCardValue !== null
   const revealKey = `${game.round}-${game.currentCard?.id ?? 'none'}`
 
-  const placementFlightValue = !tutorialActive ? game.placingCardValue : null
-  const placementFlightLabel = !tutorialActive ? game.placingCardLabel : undefined
+  const placementFlightValue = game.placingCardValue
+  const placementFlightLabel = game.placingCardLabel
   const placementFlightTileId =
     game.cardPhase === 'placing' ? (game.pendingPlacement?.tileId ?? null) : null
   const placingCell =
@@ -137,18 +140,18 @@ export function PlayScreen({
 
   const placementFlightKey = `${game.round}-${placementFlightTileId ?? 'none'}-fly`
 
-  const tutorialSelectedTile = tutorialStep === 1 ? TUTORIAL_DEMO_TILE : null
+
   const tempTileId = game.currentTurnPlacement?.tileId ?? null
 
   const interactionsBlocked =
-    tutorialActive ||
+
     game.phase === 'finished' ||
     game.cardPhase === 'placing' ||
     game.cardPhase === 'center' ||
     game.cardPhase === 'hidden'
 
-  const canReset = !tutorialActive && game.canResetPlacement
-  const canConfirm = !tutorialActive && game.canCommit
+  const canReset = game.canResetPlacement
+  const canConfirm = game.canCommit
 
   return (
     <div className={`play-screen ${tutorialActive ? 'play-screen--tutorial' : ''}`}>
@@ -174,24 +177,16 @@ export function PlayScreen({
       <main ref={boardAreaRef} className="play-screen__board-area">
         <div className="play-screen__board-main">
           <HudAscendingGuideBanner className="hud-ascending-banner--board" />
-          <div
-            ref={boardRef}
-            className={[
-              'play-screen__board-stage',
-              tutorialActive && tutorialStep === 4 ? 'play-screen__board-stage--tutorial-soft' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
+          <div className="play-screen__board-stage">
             <TrailBoard
               layout={pathLayout}
               board={game.displayBoard}
               selectedTileId={tempTileId}
-              forcedSelectedTileId={tutorialSelectedTile}
+
               successTileIds={game.successTileIds}
               onSelectTile={interactionsBlocked ? () => {} : game.placeOnTile}
               disabled={interactionsBlocked}
-              tutorialEmptyPulse={tutorialActive && tutorialStep === 1}
+              tutorialEmptyPulse={tutorialActive && game.cardPhase === 'panel' && tempTileId === null}
               placingTileId={placementFlightTileId}
               placingCell={placingCell}
               characterAssetUrl={playerCharacter?.assetUrl ?? null}
@@ -208,26 +203,27 @@ export function PlayScreen({
       </main>
 
       <footer className="play-screen__control-bar">
-        <PlayDirectionHint visible={directionHintVisible && !guideOpen && !helpOpen} />
+        <PlayDirectionHint visible={directionHintVisible && !helpOpen} />
         <ControlBar
           timeLeft={game.timeLeft}
           canConfirm={canConfirm}
           canReset={canReset}
-          onConfirm={interactionsBlocked ? () => {} : game.confirmTurn}
+          onConfirm={interactionsBlocked ? () => {} : confirmPlacement}
           onReset={interactionsBlocked ? () => {} : game.resetCurrentPlacement}
           cardContainerRef={cardRef}
           confirmButtonRef={confirmRef}
           resetButtonRef={resetRef}
-          highlightConfirm={tutorialActive && tutorialStep === 2}
+          highlightConfirm={tutorialActive && canConfirm}
           currentCard={
             <CurrentCard
               value={panelCardValue}
               displayLabel={panelCardLabel}
               phase={panelCardPhase}
-              showHint={!tutorialActive && game.cardPhase === 'panel'}
-              turnWarning={!tutorialActive && game.turnWarning}
+              showHint={game.cardPhase === 'panel'}
+              placementReady={canConfirm}
+              turnWarning={game.turnWarning}
               panelClassName={
-                tutorialActive && tutorialStep === 0 ? 'current-card-panel--tutorial-highlight' : undefined
+                tutorialActive && !canConfirm ? 'current-card-panel--tutorial-highlight' : undefined
               }
             />
           }
@@ -253,26 +249,7 @@ export function PlayScreen({
         flightKey={placementFlightKey}
       />
 
-      {!guideOpen && tutorialActive && (
-        <PlayTutorial
-          step={tutorialStep}
-          cardRef={cardRef}
-          boardRef={boardRef}
-          confirmRef={confirmRef}
-          resetRef={resetRef}
-          onNext={() => setTutorialStep((step) => step + 1)}
-          onStart={finishTutorial}
-        />
-      )}
 
-      {guideOpen && (
-        <StageGuideModal
-          stage={stage}
-          variant="start"
-          backgroundUrl={stage.backgroundAsset}
-          onConfirm={() => setGuideOpen(false)}
-        />
-      )}
 
       {helpOpen && (
         <StageGuideModal

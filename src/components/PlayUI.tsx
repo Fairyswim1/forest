@@ -13,10 +13,11 @@ interface CurrentCardProps {
   phase: 'hidden' | 'panel'
   panelClassName?: string
   showHint?: boolean
+  placementReady?: boolean
   turnWarning?: boolean
 }
 
-export function CurrentCard({ value, displayLabel, phase, panelClassName, showHint, turnWarning }: CurrentCardProps) {
+export function CurrentCard({ value, displayLabel, phase, panelClassName, showHint, placementReady, turnWarning }: CurrentCardProps) {
   return (
     <div className="control-bar__card-stack">
       <div className="current-card-wrapper">
@@ -30,9 +31,7 @@ export function CurrentCard({ value, displayLabel, phase, panelClassName, showHi
       </div>
       {showHint && (
         <p className="control-bar__card-hint">
-          빈 칸을 클릭해 배치한 뒤,
-          <br />
-          배치 완료를 누르세요.
+          {placementReady ? '이 자리로 정했으면 배치 완료를 눌러요.' : '작은 수부터 이어지도록 빈 칸을 골라요.'}
         </p>
       )}
       {turnWarning && (
